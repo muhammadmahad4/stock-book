@@ -49,7 +49,8 @@ nav button.on{background:var(--bg);color:var(--ink)}
 .big small,.kpi small{display:block;font-size:14px;color:#f3d4da}
 .big b{display:block;font:800 clamp(44px,9vw,76px)/1 Archivo,sans-serif;margin:6px 0;white-space:nowrap}
 .big span{color:#f1c96f;font-weight:600}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:440px){.kpis{grid-template-columns:1fr}}
 .kpi{background:rgba(255,255,255,.09);border-radius:14px;padding:14px 16px}
 .kpi b{display:block;font:800 26px/1.1 Archivo,sans-serif;margin:4px 0 2px;white-space:nowrap}
 .kpi em{font-style:normal;font-size:13px;color:#f3d4da}
@@ -196,8 +197,8 @@ const plural=t=>t==='Set'?'sets':'trousers';
 function seed(){
   const P=(type,design,sizes)=>({id:uid(),kind:'in',date:'2026-12-01',type,design,sizes,unitCost:type==='Set'?14:7,note:'Opening stock'});
   return {settings:{rate:375,types:{
-      Set:{cost:14,price:35,designs:['Burgundy','Cheetah','Grey Lion','Grey Skull','Pink']},
-      Trouser:{cost:7,price:18,designs:['Pink NYC','Pink Lion','Burgundy']}}},
+      Set:{cost:14,designs:['Burgundy','Cheetah','Grey Lion','Grey Skull','Pink']},
+      Trouser:{cost:7,designs:['Pink NYC','Pink Lion','Burgundy']}}},
     entries:[P('Set','Burgundy',{XS:4,S:4,M:1}),P('Set','Cheetah',{XS:1,S:1,M:1,L:1}),P('Set','Grey Lion',{XS:2,S:2,M:1}),P('Set','Grey Skull',{XS:2,S:2,M:1,L:1}),P('Set','Pink',{XS:2,S:1,M:1}),
       P('Trouser','Pink NYC',{XS:2,M:3}),P('Trouser','Pink Lion',{XS:2,S:2,M:1}),P('Trouser','Burgundy',{XS:1,S:1,M:1})]};
 }
@@ -225,14 +226,13 @@ function line(e){
 }
 
 function dash(){
-  const c=calc();let val=0,pot=0,u={Set:0,Trouser:0},rev=0,cogs=0,sold=0;
-  for(const k in c.st){const t=k.split('|')[0],q=c.units(k);val+=q*c.avg(k);pot+=q*(T()[t]?.price||0);u[t]=(u[t]||0)+q}
+  const c=calc();let val=0,u={Set:0,Trouser:0},rev=0,cogs=0,sold=0;
+  for(const k in c.st){const t=k.split('|')[0],q=c.units(k);val+=q*c.avg(k);u[t]=(u[t]||0)+q}
   for(const e of D.entries)if(e.kind==='out'){rev+=e.price;cogs+=e.qty*c.avg(e.type+'|'+e.design);sold+=e.qty}
   const all=u.Set+u.Trouser,pr=rev-cogs;
   $('kStock').textContent=money(val);
   $('kStockSub').textContent=all?`${all} items · about ${money(val/all)} each`:'No stock yet';
   $('kpis').innerHTML=[
-    ['Could sell for',money(pot),'at your usual prices'],
     ['Items in stock',all,`${u.Set} sets · ${u.Trouser} trousers`],
     ['Sales so far',money(rev),`${sold} item${sold===1?'':'s'} sold`],
     ['Profit so far',money(pr),rev?Math.round(pr/rev*100)+'% of sales':'after cost of items']
@@ -284,7 +284,6 @@ function saleForm(){
   if(sZ&&c.left(sT,d,sZ)<1)sZ='';
   $('sSizes').innerHTML=SIZES.map(z=>{const v=d?c.left(sT,d,z):0;return `<button type="button" data-z="${z}" class="${z===sZ?'on':''}" ${v>0?'':'disabled'}>${z}<small>${Math.max(v,0)} left</small></button>`}).join('');
   const max=sZ?c.left(sT,d,sZ):1;sQ=Math.min(Math.max(1,sQ),Math.max(1,max));$('sQty').textContent=sQ;
-  $('sPrice').placeholder='Usual price '+money(T()[sT].price*sQ);
   const p=+$('sPrice').value,cost=sQ*c.avg(sT+'|'+d);
   $('sSum').innerHTML=!d?'Add stock first.':!sZ?'Pick a size.':p?`Profit on this sale ≈ <b>${money(p-cost)}</b> (items cost ${money(cost)})`:`These items cost you about <b>${money(cost)}</b>`;
 }
@@ -314,7 +313,7 @@ $('hList').onclick=e=>{const b=e.target.closest('.del');if(!b)return;const id=b.
 let resetArm=false;
 function setup(){
   const s=D.settings;
-  $('setup').innerHTML=`${['Set','Trouser'].map(t=>`<fieldset><legend>${typeLabel(t)}</legend><div class="row2"><div><label for="c${t}">Usual cost per item (£)</label><input id="c${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="cost" value="${s.types[t].cost}"></div><div><label for="r${t}">Usual selling price (£)</label><input id="r${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="price" value="${s.types[t].price}"></div></div>
+  $('setup').innerHTML=`${['Set','Trouser'].map(t=>`<fieldset><legend>${typeLabel(t)}</legend><label for="c${t}">Usual cost per item (£)</label><input id="c${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="cost" value="${s.types[t].cost}">
    <span class="lbl">Designs in the dropdown</span><div class="chips">${s.types[t].designs.map((d,i)=>`<span class="chip">${esc(d)}<button type="button" data-rt="${t}" data-ri="${i}" aria-label="Remove ${esc(d)}">×</button></span>`).join('')}</div></fieldset>`).join('')}
   <fieldset><legend>Currency</legend><label for="rate">PKR per £1 (check today's rate)</label><input id="rate" type="number" min="1" value="${s.rate}"></fieldset>
   <fieldset><legend>Your data</legend><p class="cap">Copy everything as CSV to paste into Google Sheets or Excel.</p><button type="button" class="ghost" id="csv">Copy as CSV</button> <button type="button" class="ghost" id="reset">${resetArm?'Tap again to reset':'Reset to sample data'}</button><textarea id="csvOut" hidden readonly></textarea></fieldset>`;
