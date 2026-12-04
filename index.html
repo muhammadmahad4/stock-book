@@ -210,7 +210,7 @@ function seed(){
       P('Trouser','Pink NYC',{XS:2,M:3}),P('Trouser','Pink Lion',{XS:2,S:2,M:1}),P('Trouser','Burgundy',{XS:1,S:1,M:1})]};
 }
 /* Google Apps Script web app URL. Empty = demo mode, data stays on this device. */
-const API='';
+const API='https://script.google.com/macros/s/AKfycbx9FZHEV-Rm4CwDuKMPTS8kvKtevH9usUhKFspFVrm7KiES-LRddhb--jLr9TJfsfdTRw/exec';
 let D; try{if(!API)D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D||!D.entries)D=API?{settings:seed().settings,entries:[]}:seed();
 const save=()=>{if(API)return;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 let code='',role='edit',sheetUrl='',busy=false,gMode='',sTimer;
