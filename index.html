@@ -31,12 +31,13 @@ button,input,select{font:inherit;font-size:16px;color:inherit}
 .top{background:var(--wine);color:#fff;padding:14px max(5vw,16px) 0}
 .brand{font:800 22px Archivo,sans-serif;display:flex;gap:10px;align-items:baseline}
 nav{display:flex;gap:4px;margin-top:10px}
+#lockBtn{margin-left:auto;font:600 14px Inter,sans-serif;color:#f6dfe3;background:none;border:1.5px solid rgba(255,255,255,.35);border-radius:9px;padding:6px 12px;min-height:36px;cursor:pointer}
 nav button{flex:none;min-height:46px;border:0;background:none;color:#f6dfe3;padding:12px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}
 nav button.on{background:var(--bg);color:var(--ink)}
 @media(max-width:480px){nav button{padding:12px 10px;font-size:14px}}
 </style>
 <header class="top">
-  <div class="brand">Stock Book</div>
+  <div class="brand">Stock Book<button type="button" id="lockBtn" hidden>Lock</button></div>
   <nav class="scroll" id="nav">
     <button type="button" data-v="dashboard">Dashboard</button><button type="button" data-v="add-stock">Add stock</button><button type="button" data-v="record-sale">Record sale</button><button type="button" data-v="history">History</button><button type="button" data-v="setup">Setup</button>
   </nav>
@@ -181,6 +182,13 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;border
   <div class="set form" id="setup"></div>
 </section>
 </main>
+<style>
+.gate{position:fixed;inset:0;background:var(--wine);display:grid;place-items:center;padding:20px;z-index:8}
+.gbox{width:min(100%,380px);background:var(--bg);color:var(--ink);border-radius:18px;padding:28px;display:grid;gap:6px}
+.gbox p{margin:0 0 6px;color:var(--mute)}
+a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+</style>
+<div class="gate" id="gate" hidden><form class="gbox" id="gForm" novalidate><h1>Stock Book</h1><p id="gMsg" role="status">Loading your stock…</p><div id="gField" hidden><label for="gCode" class="lbl">Code</label><input id="gCode" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"></div><button class="primary" id="gBtn" hidden>Open</button></form></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -201,8 +209,32 @@ function seed(){
     entries:[P('Set','Burgundy',{XS:4,S:4,M:1}),P('Set','Cheetah',{XS:1,S:1,M:1,L:1}),P('Set','Grey Lion',{XS:2,S:2,M:1}),P('Set','Grey Skull',{XS:2,S:2,M:1,L:1}),P('Set','Pink',{XS:2,S:1,M:1}),
       P('Trouser','Pink NYC',{XS:2,M:3}),P('Trouser','Pink Lion',{XS:2,S:2,M:1}),P('Trouser','Burgundy',{XS:1,S:1,M:1})]};
 }
-let D; try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D||!D.entries)D=seed();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+/* Google Apps Script web app URL. Empty = demo mode, data stays on this device. */
+const API='';
+let D; try{if(!API)D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D||!D.entries)D=API?{settings:seed().settings,entries:[]}:seed();
+const save=()=>{if(API)return;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+let code='',role='edit',sheetUrl='',busy=false,gMode='',sTimer;
+try{code=localStorage.getItem(KEY+'-code')||''}catch(e){}
+async function call(body){let j;
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},body,{code}))});j=await r.json()}catch(e){throw new Error('network')}
+  if(!j||!j.ok)throw new Error((j&&j.error)||'error');return j}
+const msg=e=>e.message==='view_only'?'This code can only view.':e.message==='network'?'No connection. Check your internet and try again.':'Could not save: '+e.message;
+const EDIT_VIEWS=['add-stock','record-sale','setup'];
+function apply(j){D=j.data;role=j.role;sheetUrl=j.sheet||'';
+  for(const v of EDIT_VIEWS)document.querySelector(`#nav button[data-v="${v}"]`).hidden=role!=='edit';
+  if(role!=='edit'&&EDIT_VIEWS.includes(cur))show('dashboard',true);else render()}
+async function act(action,payload,local){
+  if(!API){local();save();render();return true}
+  try{apply(await call(Object.assign({action},payload)));return true}
+  catch(e){if(e.message==='bad_code')gate('code','Your code has changed. Enter it again.');else toast(msg(e));return false}}
+async function refresh(first){if(!API||busy)return;busy=true;
+  try{apply(await call({action:'load'}));$('gate').hidden=true;$('lockBtn').hidden=false}
+  catch(e){if(e.message==='bad_code')gate('code',code?'That code did not work. Try again.':'Enter your code to continue.');else if(first)gate('retry','Could not reach the Google Sheet. Check your connection.')}
+  finally{busy=false}}
+function gate(mode,m){gMode=mode;$('gate').hidden=false;$('gMsg').textContent=m;$('gField').hidden=mode!=='code';$('gBtn').hidden=mode==='loading';$('gBtn').textContent=mode==='code'?'Open':'Try again';
+  if(mode==='code')setTimeout(()=>{try{$('gCode').focus()}catch(e){}},50)}
+function saveSettings(){save();if(!API)return;clearTimeout(sTimer);sTimer=setTimeout(()=>call({action:'settings',settings:D.settings}).then(()=>toast('Saved')).catch(e=>toast(msg(e))),700)}
+function busyBtn(b,on,t){if(!b)return;if(on){b.dataset.t=b.textContent;b.textContent=t;b.disabled=true}else{b.textContent=b.dataset.t||b.textContent;b.disabled=false}}
 const T=()=>D.settings.types;
 let tt; const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)};
 
@@ -262,16 +294,17 @@ $('aCost').oninput=()=>{$('aPkr').value='';addSum()};
 $('aPkr').oninput=()=>{const p=+$('aPkr').value;if(p)$('aCost').value=(p/D.settings.rate).toFixed(2);addSum()};
 $('aDesign').onchange=addSum;
 $('aNewBtn').onclick=()=>{$('aNewWrap').hidden=!$('aNewWrap').hidden;$('aNew').focus()};
-$('aNewSave').onclick=()=>{const n=$('aNew').value.trim();if(!n)return;
-  const ex=T()[aT].designs.find(d=>d.toLowerCase()===n.toLowerCase());if(!ex){T()[aT].designs.push(n);save()}
+$('aNewSave').onclick=()=>{const n=$('aNew').value.replace(/,/g,' ').trim();if(!n)return;
+  const ex=T()[aT].designs.find(d=>d.toLowerCase()===n.toLowerCase());if(!ex){T()[aT].designs.push(n);saveSettings()}
   $('aNew').value='';$('aNewWrap').hidden=true;addForm(ex||n);toast(`${ex||n} added to ${plural(aT)}`)};
-$('fAdd').onsubmit=e=>{e.preventDefault();const sizes={};for(const z of SIZES)if(aQ[z])sizes[z]=aQ[z];const q=Object.values(sizes).reduce((a,b)=>a+b,0),c=+$('aCost').value;
+$('fAdd').onsubmit=async e=>{e.preventDefault();const sizes={};for(const z of SIZES)if(aQ[z])sizes[z]=aQ[z];const q=Object.values(sizes).reduce((a,b)=>a+b,0),c=+$('aCost').value;
   if(!$('aDesign').value)return $('aErr').textContent='Choose or add a design.';
   if(!q)return $('aErr').textContent='Add at least one item.';
   if(!(c>=0)||$('aCost').value==='')return $('aErr').textContent='Enter the cost per item.';
   $('aErr').textContent='';
-  D.entries.push({id:uid(),kind:'in',date:$('aDate').value||today(),type:aT,design:$('aDesign').value,sizes,unitCost:c,note:$('aNote').value.trim()});
-  save();toast(`Added ${q} ${$('aDesign').value} ${plural(aT)}`);aQ={};$('aNote').value='';render()};
+  const entry={id:uid(),kind:'in',date:$('aDate').value||today(),type:aT,design:$('aDesign').value,sizes,unitCost:c,note:$('aNote').value.trim()},btn=$('fAdd').querySelector('.primary');
+  busyBtn(btn,true,'Saving…');const ok=await act('addIn',{entry},()=>D.entries.push(entry));busyBtn(btn,false);
+  if(ok){toast(`Added ${q} ${entry.design} ${plural(entry.type)}`);aQ={};$('aNote').value='';render()}};
 
 /* Record sale */
 let sT='Set',sZ='',sQ=1;
@@ -290,23 +323,24 @@ $('sDesign').onchange=()=>{sZ='';saleForm()};
 $('sSizes').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){sZ=b.dataset.z;sQ=1;saleForm()}};
 $('sMinus').onclick=()=>{sQ--;saleForm()};$('sPlus').onclick=()=>{sQ++;saleForm()};
 $('sPrice').oninput=saleForm;
-$('fSale').onsubmit=e=>{e.preventDefault();const d=$('sDesign').value,p=+$('sPrice').value;
+$('fSale').onsubmit=async e=>{e.preventDefault();const d=$('sDesign').value,p=+$('sPrice').value;
   if(!d)return $('sErr').textContent='Nothing in stock for this type.';
   if(!sZ)return $('sErr').textContent='Pick a size.';
   if(!(p>0))return $('sErr').textContent='Enter what it sold for.';
   $('sErr').textContent='';
-  D.entries.push({id:uid(),kind:'out',date:$('sDate').value||today(),type:sT,design:d,size:sZ,qty:sQ,price:p,platform:$('sWhere').value,note:$('sNote').value.trim()});
-  save();toast(`Sale recorded: ${d} ${sZ} for ${money(p)}`);sZ='';sQ=1;$('sPrice').value='';$('sNote').value='';render()};
+  const entry={id:uid(),kind:'out',date:$('sDate').value||today(),type:sT,design:d,size:sZ,qty:sQ,price:p,platform:$('sWhere').value,note:$('sNote').value.trim()},btn=$('fSale').querySelector('.primary');
+  busyBtn(btn,true,'Saving…');const ok=await act('addSale',{entry},()=>D.entries.push(entry));busyBtn(btn,false);
+  if(ok){toast(`Sale recorded: ${d} ${entry.size} for ${money(p)}`);sZ='';sQ=1;$('sPrice').value='';$('sNote').value='';render()}};
 
 /* History */
 let hF='All',arm='';
 function hist(){
   seg($('hFilter'),['All','Stock added','Sales'],hF,v=>{hF=v;hist()});
   const es=sorted().filter(e=>hF==='All'||(hF==='Sales')===(e.kind==='out'));
-  $('hList').innerHTML=es.map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span><button class="del ${arm===e.id?'arm':''}" data-id="${e.id}">${arm===e.id?'Delete?':'Remove'}</button></li>`}).join('')||'<li>Nothing here yet.</li>';
+  $('hList').innerHTML=es.map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span>${role==='edit'?`<button class="del ${arm===e.id?'arm':''}" data-id="${esc(e.id)}">${arm===e.id?'Delete?':'Remove'}</button>`:''}</li>`}).join('')||'<li>Nothing here yet.</li>';
 }
-$('hList').onclick=e=>{const b=e.target.closest('.del');if(!b)return;const id=b.dataset.id;
-  if(arm===id){D.entries=D.entries.filter(x=>x.id!==id);arm='';save();toast('Removed');render()}else{arm=id;hist()}};
+$('hList').onclick=async e=>{const b=e.target.closest('.del');if(!b||b.disabled)return;const id=b.dataset.id;
+  if(arm===id){arm='';busyBtn(b,true,'Removing…');if(await act('delete',{id},()=>{D.entries=D.entries.filter(x=>x.id!==id)}))toast('Removed');else hist()}else{arm=id;hist()}};
 
 /* Setup */
 let resetArm=false;
@@ -315,14 +349,14 @@ function setup(){
   $('setup').innerHTML=`${['Set','Trouser'].map(t=>`<fieldset><legend>${typeLabel(t)}</legend><label for="c${t}">Usual cost per item (£)</label><input id="c${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="cost" value="${s.types[t].cost}">
    <span class="lbl">Designs in the dropdown</span><div class="chips">${s.types[t].designs.map((d,i)=>`<span class="chip">${esc(d)}<button type="button" data-rt="${t}" data-ri="${i}" aria-label="Remove ${esc(d)}">×</button></span>`).join('')}</div></fieldset>`).join('')}
   <fieldset><legend>Currency</legend><label for="rate">PKR per £1 (check today's rate)</label><input id="rate" type="number" min="1" value="${s.rate}"></fieldset>
-  <fieldset><legend>Your data</legend><p class="cap">Copy everything as CSV to paste into Google Sheets or Excel.</p><button type="button" class="ghost" id="csv">Copy as CSV</button> <button type="button" class="ghost" id="reset">${resetArm?'Tap again to reset':'Reset to sample data'}</button><textarea id="csvOut" hidden readonly></textarea></fieldset>`;
+  <fieldset><legend>Your data</legend><p class="cap">${API?'Everything is saved in your Google Sheet.':'Copy everything as CSV to paste into Google Sheets or Excel.'}</p>${API?(sheetUrl?`<a class="ghost" href="${esc(sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet</a> `:''):''}<button type="button" class="ghost" id="csv">Copy as CSV</button> ${API?'':`<button type="button" class="ghost" id="reset">${resetArm?'Tap again to reset':'Reset to sample data'}</button>`}<textarea id="csvOut" hidden readonly></textarea></fieldset>`;
 }
 $('setup').oninput=e=>{const x=e.target,s=D.settings;
   if(x.dataset.t){const v=+x.value;if(v>=0)s.types[x.dataset.t][x.dataset.k]=v}
   else if(x.id==='rate'&&+x.value>0)s.rate=+x.value;
-  save();dash()};
+  saveSettings();dash()};
 $('setup').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.rt){T()[b.dataset.rt].designs.splice(+b.dataset.ri,1);save();render();return}
+  if(b.dataset.rt){T()[b.dataset.rt].designs.splice(+b.dataset.ri,1);saveSettings();render();return}
   if(b.id==='reset'){if(resetArm){D=seed();save();resetArm=false;toast('Reset to sample data');render()}else{resetArm=true;setup()}return}
   if(b.id==='csv'){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,rows=[['kind','date','type','design','size','qty','unit_cost_gbp','sale_total_gbp','where','note']];
     for(const x of D.entries){if(x.kind==='in')for(const [z,n] of Object.entries(x.sizes))rows.push(['stock in',x.date,x.type,x.design,z,n,x.unitCost,'','',x.note]);
@@ -332,15 +366,22 @@ $('setup').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
 
 /* Routing */
 const VIEWS=['dashboard','add-stock','record-sale','history','setup'];
-function show(v){if(!VIEWS.includes(v))v='dashboard';
+let cur='dashboard';
+function show(v,quiet){if(!VIEWS.includes(v))v='dashboard';if(role!=='edit'&&EDIT_VIEWS.includes(v))v='dashboard';cur=v;
   for(const x of VIEWS)$('v-'+x).hidden=x!==v;
   for(const b of document.querySelectorAll('#nav button')){b.classList.toggle('on',b.dataset.v===v);if(b.dataset.v===v)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}
-  arm='';resetArm=false;render();try{window.scrollTo(0,0)}catch(e){}}
+  arm='';resetArm=false;render();try{window.scrollTo(0,0)}catch(e){}if(!quiet)refresh(false)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
 function render(){dash();addForm();saleForm();hist();setup()}
 for(const id of ['aDate','sDate'])$(id).value=today();
 $('aCost').value=T()[aT].cost;
-let h='';try{h=location.hash.slice(1)}catch(e){}show(h);
+$('gForm').onsubmit=async e=>{e.preventDefault();if(gMode==='code'){const c=$('gCode').value.trim();if(!c)return;code=c;try{localStorage.setItem(KEY+'-code',c)}catch(x){}}
+  gate('loading','Loading your stock…');await refresh(true)};
+$('lockBtn').onclick=()=>{code='';try{localStorage.removeItem(KEY+'-code')}catch(e){}$('gCode').value='';gate('code','Enter your code to continue.')};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false)});
+let h='';try{h=location.hash.slice(1)}catch(e){}
+if(API){if(code){gate('loading','Loading your stock…');refresh(true)}else gate('code','Enter your code to continue.')}
+show(h,true);
 }
 </script>
 </body>
