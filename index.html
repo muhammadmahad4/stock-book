@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a small shop's working ledger: calm, quick, thumb-friendly.
+   IDEA: the stock book a market-stall trader keeps, one page per job.
+   PICTURE: the live stock grid and the big stock-value figure.
+   COLOUR and TYPE: burgundy of the best-selling set, white, Ed-Hardy gold accent; Archivo + Inter.
+   LAYOUT: tabs on top, one job per view, one calm column for forms. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140b0e);--ink:light-dark(#1f1417,#f4ebed);--mute:light-dark(#6f5f63,#b5a4a8);--line:light-dark(#ecdfe2,#33232a);--card:light-dark(#faf5f6,#1d1216);--wine:light-dark(#6b1d2a,#5a1622);--wine2:light-dark(#842536,#73202f);--gold:#e3a92f;--ok:light-dark(#1d7a4b,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;font-weight:800;line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px)}h2{font-size:21px}
+.band{padding:clamp(22px,4vw,44px) max(5vw,16px)}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--wine);color:#fff;padding:14px max(5vw,16px) 0}
+.brand{font:800 22px Archivo,sans-serif;display:flex;gap:10px;align-items:baseline}
+.brand span{font:500 13px Inter,sans-serif;color:#f1c96f}
+nav{display:flex;gap:4px;margin-top:10px}
+nav button{flex:none;min-height:46px;border:0;background:none;color:#f6dfe3;padding:12px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}
+nav button.on{background:var(--bg);color:var(--ink)}
+@media(max-width:480px){nav button{padding:12px 10px;font-size:14px}}
+</style>
+<header class="top">
+  <div class="brand">Stock Book <span>Pakistan → UK</span></div>
+  <nav class="scroll" id="nav">
+    <button type="button" data-v="dashboard">Dashboard</button><button type="button" data-v="add-stock">Add stock</button><button type="button" data-v="record-sale">Record sale</button><button type="button" data-v="history">History</button><button type="button" data-v="setup">Setup</button>
+  </nav>
+</header>
+
+<style>
+.view[hidden]{display:none}
+.hero{background:var(--wine2);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center}
+.big small,.kpi small{display:block;font-size:14px;color:#f3d4da}
+.big b{display:block;font:800 clamp(44px,9vw,76px)/1 Archivo,sans-serif;margin:6px 0;white-space:nowrap}
+.big span{color:#f1c96f;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:rgba(255,255,255,.09);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:800 26px/1.1 Archivo,sans-serif;margin:4px 0 2px;white-space:nowrap}
+.kpi em{font-style:normal;font-size:13px;color:#f3d4da}
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.z{color:var(--line)}td.neg{color:var(--bad);font-weight:700}
+td.t{font-weight:700}tfoot td{font-weight:700;border-bottom:0}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+.two{border-top:1px solid var(--line)}.two>div{max-width:760px}
+.bar{margin-bottom:12px}.bar div{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--wine2);margin-top:5px}
+.bar i.g{background:var(--line)}
+ul.log{list-style:none;margin:0;padding:0}
+ul.log li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px;background:var(--gold)}.dot.out{background:var(--ok)}
+.log .d{font-size:13px;color:var(--mute)}
+.log .x{flex:1}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+</style>
+<main>
+<section class="view" id="v-dashboard">
+  <div class="band hero">
+    <div class="big"><small>Stock value, at what you paid</small><b id="kStock">£0</b><span id="kStockSub"></span></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="band"><h2>What's in stock</h2><div class="grids" id="grids"></div><p class="cap">Counts are items added minus items sold. Red means more sold than added: check History.</p></div>
+  <div class="band two">
+    <div><h2>Recent activity</h2><ul class="log" id="recent"></ul></div>
+  </div>
+</section>
+
+<style>
+.form{max-width:560px;display:grid;gap:6px}
+.form label,.lbl{font-weight:600;font-size:15px;margin-top:12px}
+input,select{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.row{display:flex;gap:8px}.row>*:first-child{flex:1}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.seg{display:flex;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:42px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--wine);color:#fff}
+.ghost{min-height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.st{border:1.5px solid var(--line);border-radius:12px;padding:8px;text-align:center;background:var(--card)}
+.st b{display:block;font-size:14px;color:var(--mute)}
+.st div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.st button{width:36px;height:40px;border:0;border-radius:8px;background:var(--bg);font-size:20px;cursor:pointer}
+.st output{font:800 22px Archivo,sans-serif}
+.st.has{border-color:var(--wine2)}
+.sizes{display:flex;flex-wrap:wrap;gap:8px}
+.sizes button{min-width:64px;min-height:52px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:700;line-height:1.1}
+.sizes button small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.sizes button.on{background:var(--wine);color:#fff;border-color:var(--wine)}.sizes button.on small{color:#f3d4da}
+.sizes button:disabled{opacity:.35;cursor:default}
+.sum{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-weight:500}
+.sum b{font-family:Archivo,sans-serif}
+.primary{margin-top:12px;min-height:52px;border:0;border-radius:12px;background:var(--wine);color:#fff;font-weight:700;cursor:pointer}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+</style>
+<section class="view band" id="v-add-stock" hidden>
+  <h1>Add stock</h1>
+  <form class="form" id="fAdd" novalidate>
+    <span class="lbl">Type</span><div class="seg" id="aType"></div>
+    <label for="aDesign">Design</label>
+    <div class="row"><select id="aDesign"></select><button type="button" class="ghost" id="aNewBtn">+ New design</button></div>
+    <div class="row" id="aNewWrap" hidden><input id="aNew" placeholder="e.g. Black Dragon" maxlength="40"><button type="button" class="ghost" id="aNewSave">Add</button></div>
+    <span class="lbl">How many of each size</span><div class="steps" id="aSizes"></div>
+    <div class="row2">
+      <div><label for="aCost">Cost per item (£)</label><input id="aCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="aPkr">Or enter in PKR</label><input id="aPkr" type="number" min="0" inputmode="decimal" placeholder="Converts to £"></div>
+    </div>
+    <div class="row2">
+      <div><label for="aDate">Date</label><input id="aDate" type="date"></div>
+      <div><label for="aNote">Note (optional)</label><input id="aNote" placeholder="e.g. Batch 3" maxlength="120"></div>
+    </div>
+    <div class="sum" id="aSum"></div>
+    <div class="err" id="aErr"></div>
+    <button class="primary">Add to stock</button>
+  </form>
+</section>
+
+<section class="view band" id="v-record-sale" hidden>
+  <h1>Record a sale</h1>
+  <form class="form" id="fSale" novalidate>
+    <span class="lbl">Type</span><div class="seg" id="sType"></div>
+    <label for="sDesign">Design</label><select id="sDesign"></select>
+    <span class="lbl">Size (number left in stock)</span><div class="sizes" id="sSizes"></div>
+    <div class="row2">
+      <div><span class="lbl">Quantity</span><div class="st" style="margin-top:6px"><div><button type="button" id="sMinus" aria-label="Fewer">−</button><output id="sQty">1</output><button type="button" id="sPlus" aria-label="More">+</button></div></div></div>
+      <div><label for="sPrice">Sold for, total (£)</label><input id="sPrice" type="number" min="0" step="0.01" inputmode="decimal" style="margin-top:6px"></div>
+    </div>
+    <div class="row2">
+      <div><label for="sWhere">Where</label><select id="sWhere"><option>Vinted</option><option>Depop</option><option>eBay</option><option>Facebook Marketplace</option><option>In person</option><option>Other</option></select></div>
+      <div><label for="sDate">Date</label><input id="sDate" type="date"></div>
+    </div>
+    <label for="sNote">Note (optional)</label><input id="sNote" placeholder="e.g. buyer name" maxlength="120">
+    <div class="sum" id="sSum"></div>
+    <div class="err" id="sErr"></div>
+    <button class="primary">Record sale</button>
+  </form>
+</section>
+
+<style>
+.del{flex:none;min-height:40px;padding:0 12px;border:1.5px solid var(--line);border-radius:9px;background:none;cursor:pointer;font-size:14px}
+.del.arm{background:var(--bad);color:#fff;border-color:var(--bad)}
+.amt{flex:none;font-weight:700;white-space:nowrap;margin-top:2px}
+</style>
+<section class="view band" id="v-history" hidden>
+  <h1>History</h1>
+  <div class="seg" id="hFilter" style="max-width:420px;margin-bottom:12px"></div>
+  <ul class="log" id="hList"></ul>
+</section>
+
+<style>
+.set{max-width:640px}
+.set fieldset{border:1.5px solid var(--line);border-radius:14px;padding:6px 16px 18px;margin:0 0 18px}
+.set legend{font:800 18px Archivo,sans-serif;padding:0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.chip button{width:32px;height:32px;border:0;border-radius:50%;background:none;cursor:pointer;color:var(--mute);font-size:18px}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:transform .25s;max-width:92vw;z-index:9;visibility:hidden}
+.toast.show{transform:translate(-50%,0);visibility:visible}
+</style>
+<section class="view band" id="v-setup" hidden>
+  <h1>Setup</h1>
+  <div class="set form" id="setup"></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const SIZES=['XS','S','M','L','XL'], KEY='stockbook-v2', $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',minimumFractionDigits:Number.isInteger(Math.round(n*100)/100)?0:2,maximumFractionDigits:2}).format(n||0);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nice=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const plural=t=>t==='Set'?'sets':'trousers';
+
+function seed(){
+  const P=(type,design,sizes)=>({id:uid(),kind:'in',date:'2026-12-01',type,design,sizes,unitCost:type==='Set'?14:7,note:'Opening stock'});
+  return {settings:{rate:375,types:{
+      Set:{cost:14,price:35,designs:['Burgundy','Cheetah','Grey Lion','Grey Skull','Pink']},
+      Trouser:{cost:7,price:18,designs:['Pink NYC','Pink Lion','Burgundy']}}},
+    entries:[P('Set','Burgundy',{XS:4,S:4,M:1}),P('Set','Cheetah',{XS:1,S:1,M:1,L:1}),P('Set','Grey Lion',{XS:2,S:2,M:1}),P('Set','Grey Skull',{XS:2,S:2,M:1,L:1}),P('Set','Pink',{XS:2,S:1,M:1}),
+      P('Trouser','Pink NYC',{XS:2,M:3}),P('Trouser','Pink Lion',{XS:2,S:2,M:1}),P('Trouser','Burgundy',{XS:1,S:1,M:1})]};
+}
+let D; try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D||!D.entries)D=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const T=()=>D.settings.types;
+let tt; const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)};
+
+function calc(){
+  const st={},cost={},n={};
+  for(const e of D.entries){const k=e.type+'|'+e.design;st[k]??={};
+    if(e.kind==='in'){for(const [z,q] of Object.entries(e.sizes)){st[k][z]=(st[k][z]||0)+q;n[k]=(n[k]||0)+q;cost[k]=(cost[k]||0)+q*e.unitCost}}
+    else st[k][e.size]=(st[k][e.size]||0)-e.qty}
+  const avg=k=>n[k]?cost[k]/n[k]:(T()[k.split('|')[0]]?.cost||0);
+  const left=(type,design,size)=>(st[type+'|'+design]||{})[size]||0;
+  const units=k=>Object.values(st[k]||{}).reduce((a,b)=>a+b,0);
+  return {st,avg,left,units};
+}
+const designsOf=(type,c)=>{const s=new Set(T()[type].designs);for(const k in c.st){const [t,d]=k.split('|');if(t===type&&c.units(k)!==0)s.add(d)}return [...s]};
+const sorted=()=>D.entries.map((e,i)=>({e,i})).sort((a,b)=>b.e.date.localeCompare(a.e.date)||b.i-a.i).map(x=>x.e);
+function line(e){
+  if(e.kind==='in'){const q=Object.values(e.sizes).reduce((a,b)=>a+b,0);
+    return {t:`Added ${q} ${esc(e.design)} ${plural(e.type)}`,s:`${Object.entries(e.sizes).map(([z,v])=>v+' '+z).join(', ')} · ${money(e.unitCost)} each${e.note?' · '+esc(e.note):''}`,a:money(q*e.unitCost),q}}
+  return {t:`Sold ${e.qty} ${esc(e.design)} ${e.qty>1?plural(e.type):e.type.toLowerCase()} · ${e.size}`,s:`${esc(e.platform)}${e.note?' · '+esc(e.note):''}`,a:money(e.price)};
+}
+
+function dash(){
+  const c=calc();let val=0,pot=0,u={Set:0,Trouser:0},rev=0,cogs=0,sold=0;
+  for(const k in c.st){const t=k.split('|')[0],q=c.units(k);val+=q*c.avg(k);pot+=q*(T()[t]?.price||0);u[t]=(u[t]||0)+q}
+  for(const e of D.entries)if(e.kind==='out'){rev+=e.price;cogs+=e.qty*c.avg(e.type+'|'+e.design);sold+=e.qty}
+  const all=u.Set+u.Trouser,pr=rev-cogs;
+  $('kStock').textContent=money(val);
+  $('kStockSub').textContent=all?`${all} items · about ${money(val/all)} each`:'No stock yet';
+  $('kpis').innerHTML=[
+    ['Could sell for',money(pot),'at your usual prices'],
+    ['Items in stock',all,`${u.Set} sets · ${u.Trouser} trousers`],
+    ['Sales so far',money(rev),`${sold} item${sold===1?'':'s'} sold`],
+    ['Profit so far',money(pr),rev?Math.round(pr/rev*100)+'% of sales':'after cost of items']
+  ].map(([a,b,c2])=>`<div class="kpi"><small>${a}</small><b>${b}</b><em>${c2}</em></div>`).join('');
+  $('grids').innerHTML=['Set','Trouser'].map(t=>{
+    const ds=designsOf(t,c),col=SIZES.map(z=>0);let tot=0;
+    const rows=ds.map(d=>{let r=0;const cells=SIZES.map((z,i)=>{const v=c.left(t,d,z);r+=v;col[i]+=v;return `<td class="${v<0?'neg':v?'':'z'}">${v||'·'}</td>`}).join('');tot+=r;return `<tr><td>${esc(d)}</td>${cells}<td class="t">${r}</td></tr>`}).join('');
+    return `<div><h2>${t==='Set'?'Sets':'Trousers'}</h2><div class="scroll"><table><thead><tr><th>Design</th>${SIZES.map(z=>`<th>${z}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Nothing yet</td></tr>'}</tbody><tfoot><tr><td>All</td>${col.map(v=>`<td>${v}</td>`).join('')}<td>${tot}</td></tr></tfoot></table></div></div>`}).join('');
+  $('recent').innerHTML=sorted().slice(0,6).map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span></li>`}).join('')||'<li>Nothing recorded yet.</li>';
+}
+
+function seg(el,opts,val,on,label=o=>o){el.innerHTML=opts.map(o=>`<button type="button" class="${o===val?'on':''}" data-v="${esc(o)}">${esc(label(o))}</button>`).join('');el.onclick=ev=>{const b=ev.target.closest('button');if(b)on(b.dataset.v)}}
+const typeLabel=o=>o==='Set'?'Sets':'Trousers';
+
+/* Add stock */
+let aT='Set',aQ={};
+function addForm(keep){
+  seg($('aType'),['Set','Trouser'],aT,v=>{aT=v;$('aCost').value=T()[v].cost;$('aPkr').value='';addForm()},typeLabel);
+  const cur=keep??$('aDesign').value;
+  $('aDesign').innerHTML=T()[aT].designs.map(d=>`<option${d===cur?' selected':''}>${esc(d)}</option>`).join('');
+  $('aSizes').innerHTML=SIZES.map(z=>`<div class="st ${aQ[z]?'has':''}"><b>${z}</b><div><button type="button" data-z="${z}" data-d="-1" aria-label="One fewer ${z}">−</button><output>${aQ[z]||0}</output><button type="button" data-z="${z}" data-d="1" aria-label="One more ${z}">+</button></div></div>`).join('');
+  addSum();
+}
+function addSum(){const q=SIZES.reduce((a,z)=>a+(aQ[z]||0),0),c=+$('aCost').value||0;
+  $('aSum').innerHTML=q?`Adding <b>${q}</b> ${esc($('aDesign').value)} ${plural(aT)} · <b>${money(q*c)}</b> at cost`:'Tap + on each size you are adding.'}
+$('aSizes').onclick=e=>{const b=e.target.closest('button');if(!b)return;const z=b.dataset.z;aQ[z]=Math.max(0,(aQ[z]||0)+ +b.dataset.d);addForm()};
+$('aCost').oninput=()=>{$('aPkr').value='';addSum()};
+$('aPkr').oninput=()=>{const p=+$('aPkr').value;if(p)$('aCost').value=(p/D.settings.rate).toFixed(2);addSum()};
+$('aDesign').onchange=addSum;
+$('aNewBtn').onclick=()=>{$('aNewWrap').hidden=!$('aNewWrap').hidden;$('aNew').focus()};
+$('aNewSave').onclick=()=>{const n=$('aNew').value.trim();if(!n)return;
+  const ex=T()[aT].designs.find(d=>d.toLowerCase()===n.toLowerCase());if(!ex){T()[aT].designs.push(n);save()}
+  $('aNew').value='';$('aNewWrap').hidden=true;addForm(ex||n);toast(`${ex||n} added to ${plural(aT)}`)};
+$('fAdd').onsubmit=e=>{e.preventDefault();const sizes={};for(const z of SIZES)if(aQ[z])sizes[z]=aQ[z];const q=Object.values(sizes).reduce((a,b)=>a+b,0),c=+$('aCost').value;
+  if(!$('aDesign').value)return $('aErr').textContent='Choose or add a design.';
+  if(!q)return $('aErr').textContent='Add at least one item.';
+  if(!(c>=0)||$('aCost').value==='')return $('aErr').textContent='Enter the cost per item.';
+  $('aErr').textContent='';
+  D.entries.push({id:uid(),kind:'in',date:$('aDate').value||today(),type:aT,design:$('aDesign').value,sizes,unitCost:c,note:$('aNote').value.trim()});
+  save();toast(`Added ${q} ${$('aDesign').value} ${plural(aT)}`);aQ={};$('aNote').value='';render()};
+
+/* Record sale */
+let sT='Set',sZ='',sQ=1;
+function saleForm(){
+  const c=calc();seg($('sType'),['Set','Trouser'],sT,v=>{sT=v;sZ='';sQ=1;$('sDesign').value='';saleForm()},typeLabel);
+  const ds=designsOf(sT,c).filter(d=>c.units(sT+'|'+d)>0),cur=$('sDesign').value;
+  $('sDesign').innerHTML=ds.length?ds.map(d=>`<option value="${esc(d)}"${d===cur?' selected':''}>${esc(d)} (${c.units(sT+'|'+d)} left)</option>`).join(''):'<option value="">Nothing in stock</option>';
+  const d=$('sDesign').value;
+  if(sZ&&c.left(sT,d,sZ)<1)sZ='';
+  $('sSizes').innerHTML=SIZES.map(z=>{const v=d?c.left(sT,d,z):0;return `<button type="button" data-z="${z}" class="${z===sZ?'on':''}" ${v>0?'':'disabled'}>${z}<small>${Math.max(v,0)} left</small></button>`}).join('');
+  const max=sZ?c.left(sT,d,sZ):1;sQ=Math.min(Math.max(1,sQ),Math.max(1,max));$('sQty').textContent=sQ;
+  $('sPrice').placeholder='Usual price '+money(T()[sT].price*sQ);
+  const p=+$('sPrice').value,cost=sQ*c.avg(sT+'|'+d);
+  $('sSum').innerHTML=!d?'Add stock first.':!sZ?'Pick a size.':p?`Profit on this sale ≈ <b>${money(p-cost)}</b> (items cost ${money(cost)})`:`These items cost you about <b>${money(cost)}</b>`;
+}
+$('sDesign').onchange=()=>{sZ='';saleForm()};
+$('sSizes').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){sZ=b.dataset.z;sQ=1;saleForm()}};
+$('sMinus').onclick=()=>{sQ--;saleForm()};$('sPlus').onclick=()=>{sQ++;saleForm()};
+$('sPrice').oninput=saleForm;
+$('fSale').onsubmit=e=>{e.preventDefault();const d=$('sDesign').value,p=+$('sPrice').value;
+  if(!d)return $('sErr').textContent='Nothing in stock for this type.';
+  if(!sZ)return $('sErr').textContent='Pick a size.';
+  if(!(p>0))return $('sErr').textContent='Enter what it sold for.';
+  $('sErr').textContent='';
+  D.entries.push({id:uid(),kind:'out',date:$('sDate').value||today(),type:sT,design:d,size:sZ,qty:sQ,price:p,platform:$('sWhere').value,note:$('sNote').value.trim()});
+  save();toast(`Sale recorded: ${d} ${sZ} for ${money(p)}`);sZ='';sQ=1;$('sPrice').value='';$('sNote').value='';render()};
+
+/* History */
+let hF='All',arm='';
+function hist(){
+  seg($('hFilter'),['All','Stock added','Sales'],hF,v=>{hF=v;hist()});
+  const es=sorted().filter(e=>hF==='All'||(hF==='Sales')===(e.kind==='out'));
+  $('hList').innerHTML=es.map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span><button class="del ${arm===e.id?'arm':''}" data-id="${e.id}">${arm===e.id?'Delete?':'Remove'}</button></li>`}).join('')||'<li>Nothing here yet.</li>';
+}
+$('hList').onclick=e=>{const b=e.target.closest('.del');if(!b)return;const id=b.dataset.id;
+  if(arm===id){D.entries=D.entries.filter(x=>x.id!==id);arm='';save();toast('Removed');render()}else{arm=id;hist()}};
+
+/* Setup */
+let resetArm=false;
+function setup(){
+  const s=D.settings;
+  $('setup').innerHTML=`${['Set','Trouser'].map(t=>`<fieldset><legend>${typeLabel(t)}</legend><div class="row2"><div><label for="c${t}">Usual cost per item (£)</label><input id="c${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="cost" value="${s.types[t].cost}"></div><div><label for="r${t}">Usual selling price (£)</label><input id="r${t}" type="number" min="0" step="0.01" data-t="${t}" data-k="price" value="${s.types[t].price}"></div></div>
+   <span class="lbl">Designs in the dropdown</span><div class="chips">${s.types[t].designs.map((d,i)=>`<span class="chip">${esc(d)}<button type="button" data-rt="${t}" data-ri="${i}" aria-label="Remove ${esc(d)}">×</button></span>`).join('')}</div></fieldset>`).join('')}
+  <fieldset><legend>Currency</legend><label for="rate">PKR per £1 (check today's rate)</label><input id="rate" type="number" min="1" value="${s.rate}"></fieldset>
+  <fieldset><legend>Your data</legend><p class="cap">Copy everything as CSV to paste into Google Sheets or Excel.</p><button type="button" class="ghost" id="csv">Copy as CSV</button> <button type="button" class="ghost" id="reset">${resetArm?'Tap again to reset':'Reset to sample data'}</button><textarea id="csvOut" hidden readonly></textarea></fieldset>`;
+}
+$('setup').oninput=e=>{const x=e.target,s=D.settings;
+  if(x.dataset.t){const v=+x.value;if(v>=0)s.types[x.dataset.t][x.dataset.k]=v}
+  else if(x.id==='rate'&&+x.value>0)s.rate=+x.value;
+  save();dash()};
+$('setup').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rt){T()[b.dataset.rt].designs.splice(+b.dataset.ri,1);save();render();return}
+  if(b.id==='reset'){if(resetArm){D=seed();save();resetArm=false;toast('Reset to sample data');render()}else{resetArm=true;setup()}return}
+  if(b.id==='csv'){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,rows=[['kind','date','type','design','size','qty','unit_cost_gbp','sale_total_gbp','where','note']];
+    for(const x of D.entries){if(x.kind==='in')for(const [z,n] of Object.entries(x.sizes))rows.push(['stock in',x.date,x.type,x.design,z,n,x.unitCost,'','',x.note]);
+      else rows.push(['sale',x.date,x.type,x.design,x.size,x.qty,'',x.price,x.platform,x.note])}
+    const txt=rows.map(r=>r.map(q).join(',')).join('\n');
+    try{await navigator.clipboard.writeText(txt);toast('Copied. Paste into a spreadsheet.')}catch(err){const o=$('csvOut');o.hidden=false;o.value=txt;o.select();toast('Select all and copy the text below')}}};
+
+/* Routing */
+const VIEWS=['dashboard','add-stock','record-sale','history','setup'];
+function show(v){if(!VIEWS.includes(v))v='dashboard';
+  for(const x of VIEWS)$('v-'+x).hidden=x!==v;
+  for(const b of document.querySelectorAll('#nav button')){b.classList.toggle('on',b.dataset.v===v);if(b.dataset.v===v)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}
+  arm='';resetArm=false;render();try{window.scrollTo(0,0)}catch(e){}}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+function render(){dash();addForm();saleForm();hist();setup()}
+for(const id of ['aDate','sDate'])$(id).value=today();
+$('aCost').value=T()[aT].cost;
+let h='';try{h=location.hash.slice(1)}catch(e){}show(h);
+}
+</script>
+</body>
+</html>
