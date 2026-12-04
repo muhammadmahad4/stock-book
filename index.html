@@ -30,14 +30,13 @@ button,input,select{font:inherit;font-size:16px;color:inherit}
 <style>
 .top{background:var(--wine);color:#fff;padding:14px max(5vw,16px) 0}
 .brand{font:800 22px Archivo,sans-serif;display:flex;gap:10px;align-items:baseline}
-.brand span{font:500 13px Inter,sans-serif;color:#f1c96f}
 nav{display:flex;gap:4px;margin-top:10px}
 nav button{flex:none;min-height:46px;border:0;background:none;color:#f6dfe3;padding:12px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}
 nav button.on{background:var(--bg);color:var(--ink)}
 @media(max-width:480px){nav button{padding:12px 10px;font-size:14px}}
 </style>
 <header class="top">
-  <div class="brand">Stock Book <span>Pakistan → UK</span></div>
+  <div class="brand">Stock Book</div>
   <nav class="scroll" id="nav">
     <button type="button" data-v="dashboard">Dashboard</button><button type="button" data-v="add-stock">Add stock</button><button type="button" data-v="record-sale">Record sale</button><button type="button" data-v="history">History</button><button type="button" data-v="setup">Setup</button>
   </nav>
