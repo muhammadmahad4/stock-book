@@ -80,7 +80,7 @@ th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white
 th{font-size:13px;color:var(--mute);font-weight:600}
 th:first-child,td:first-child{text-align:left;white-space:normal}
 td.z{color:var(--line)}td.neg{color:var(--bad);font-weight:700}
-td.t{font-weight:700}tfoot td{font-weight:700;border-bottom:0}
+td.t{font-weight:700}td.tap{cursor:pointer;color:var(--wine2);font-weight:700;text-decoration:underline dotted;text-underline-offset:3px}td.tap:hover{background:var(--card)}tfoot td{font-weight:700;border-bottom:0}
 .cap{font-size:13px;color:var(--mute);margin-top:8px}
 .two{border-top:1px solid var(--line)}.two>div{max-width:760px}
 .bar{margin-bottom:12px}.bar div{display:flex;justify-content:space-between;gap:8px;font-size:15px}
@@ -106,7 +106,7 @@ ul.log li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--lin
     <div><h2>Sets vs trousers</h2><div class="scroll"><table id="byType"></table></div></div>
     <div><h2>Best sellers</h2><div class="scroll"><table id="best"></table></div></div>
   </div><p class="cap">Invested is what you paid for the items. Profit is the sale price minus what those items cost you.</p></div>
-  <div class="band"><h2>What's in stock</h2><div class="grids" id="grids"></div><p class="cap">Counts are items added minus items sold. Red means more sold than added: check History.</p></div>
+  <div class="band"><h2>What's in stock</h2><div class="grids" id="grids"></div><p class="cap"><span id="tapHint">Tap a number to record a sale of that item. </span>Red means more sold than added: check History.</p></div>
   <div class="band two">
     <div><h2>Recent activity</h2><ul class="log" id="recent"></ul></div>
   </div>
@@ -247,20 +247,24 @@ async function call(body){let j;
   if(!j||!j.ok)throw new Error((j&&j.error)||'error');return j}
 const msg=e=>e.message==='view_only'?'This code can only view.':e.message==='network'?'No connection. Check your internet and try again.':'Could not save: '+e.message;
 const EDIT_VIEWS=['add-stock','record-sale','setup'];
-function apply(j){D=j.data;role=j.role;sheetUrl=j.sheet||'';
+function apply(j,cached){const keep=sDirty?D.settings:null;D=j.data;if(keep)D.settings=keep;role=j.role;sheetUrl=j.sheet||'';
+  if(!cached)try{localStorage.setItem(KEY+'-cache',JSON.stringify({data:j.data,role:j.role,sheet:j.sheet}))}catch(e){}
   for(const v of EDIT_VIEWS)document.querySelector(`#nav button[data-v="${v}"]`).hidden=role!=='edit';
   if(role!=='edit'&&EDIT_VIEWS.includes(cur))show('dashboard',true);else render()}
 async function act(action,payload,local){
   if(!API){local();save();render();return true}
-  try{apply(await call(Object.assign({action},payload)));return true}
+  try{await flushSettings();apply(await call(Object.assign({action},payload)));return true}
   catch(e){if(e.message==='bad_code')gate('code','Your code has changed. Enter it again.');else toast(msg(e));return false}}
 async function refresh(first){if(!API||busy)return;busy=true;
-  try{apply(await call({action:'load'}));$('gate').hidden=true;$('lockBtn').hidden=false}
+  try{await flushSettings();apply(await call({action:'load'}));$('gate').hidden=true;$('lockBtn').hidden=false}
   catch(e){if(e.message==='bad_code')gate('code',code?'That code did not work. Try again.':'Enter your code to continue.');else if(first)gate('retry','Could not reach the Google Sheet. Check your connection.')}
   finally{busy=false}}
 function gate(mode,m){gMode=mode;$('gate').hidden=false;$('gMsg').textContent=m;$('gField').hidden=mode!=='code';$('gBtn').hidden=mode==='loading';$('gBtn').textContent=mode==='code'?'Open':'Try again';
   if(mode==='code')setTimeout(()=>{try{$('gCode').focus()}catch(e){}},50)}
-function saveSettings(){save();if(!API)return;clearTimeout(sTimer);sTimer=setTimeout(()=>call({action:'settings',settings:D.settings}).then(()=>toast('Saved')).catch(e=>toast(msg(e))),700)}
+let sDirty=false;
+function saveSettings(){save();if(!API)return;sDirty=true;clearTimeout(sTimer);sTimer=setTimeout(flushSettings,700)}
+async function flushSettings(){if(!sDirty)return;clearTimeout(sTimer);sDirty=false;
+  try{await call({action:'settings',settings:D.settings});toast('Saved')}catch(e){sDirty=true;toast(msg(e))}}
 function busyBtn(b,on,t){if(!b)return;if(on){b.dataset.t=b.textContent;b.textContent=t;b.disabled=true}else{b.textContent=b.dataset.t||b.textContent;b.disabled=false}}
 const T=()=>D.settings.types;
 let tt; const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)};
@@ -322,8 +326,9 @@ function dash(){
   $('best').innerHTML=`<thead><tr><th>Design</th><th>Sold</th><th>Sales</th><th>Profit</th><th>Left</th></tr></thead><tbody>${bs.map(x=>`<tr><td>${esc(x.d)} <small>${x.t==='Set'?'set':'trouser'}</small></td><td>${x.s}</td><td>${money(x.rev)}</td><td class="${x.rev-x.cogs>0?'pos':''}">${money(x.rev-x.cogs)}</td><td>${x.left}</td></tr>`).join('')||'<tr><td colspan="5">No sales yet</td></tr>'}</tbody>`;
   $('grids').innerHTML=['Set','Trouser'].map(t=>{
     const ds=designsOf(t,c),col=SIZES.map(z=>0);let tot=0;
-    const rows=ds.map(d=>{let r=0;const cells=SIZES.map((z,i)=>{const v=c.left(t,d,z);r+=v;col[i]+=v;return `<td class="${v<0?'neg':v?'':'z'}">${v||'·'}</td>`}).join('');tot+=r;return `<tr><td>${esc(d)}</td>${cells}<td class="t">${r}</td></tr>`}).join('');
+    const rows=ds.map(d=>{let r=0;const cells=SIZES.map((z,i)=>{const v=c.left(t,d,z);r+=v;col[i]+=v;return `<td class="${v<0?'neg':v?(role==='edit'?'tap':''):'z'}"${v>0&&role==='edit'?` data-t="${t}" data-d="${esc(d)}" data-z="${z}"`:''}>${v||'·'}</td>`}).join('');tot+=r;return `<tr><td>${esc(d)}</td>${cells}<td class="t">${r}</td></tr>`}).join('');
     return `<div><h2>${t==='Set'?'Sets':'Trousers'}</h2><div class="scroll"><table><thead><tr><th>Design</th>${SIZES.map(z=>`<th>${z}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Nothing yet</td></tr>'}</tbody><tfoot><tr><td>All</td>${col.map(v=>`<td>${v}</td>`).join('')}<td>${tot}</td></tr></tfoot></table></div></div>`}).join('');
+  $('tapHint').hidden=role!=='edit';
   $('recent').innerHTML=sorted().slice(0,6).map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)}${l.s?' · '+l.s:''}</div></div><span class="amt">${l.a}</span></li>`}).join('')||'<li>Nothing recorded yet.</li>';
 }
 
@@ -346,6 +351,7 @@ function wkTip(e){const r=e.target.closest&&e.target.closest('[data-i]'),t=$('ti
   t.hidden=false;const tw=t.offsetWidth,hw=Math.min(46,(+r.getAttribute('width'))*.62)/2+8;let lx=bx>W/2?bx-hw-tw:bx+hw;if(lx<0||lx+tw>W)lx=Math.min(W-tw,Math.max(0,bx-tw/2));t.style.left=lx+'px'}
 $('wk').addEventListener('pointermove',wkTip);$('wk').addEventListener('pointerdown',wkTip);$('wk').addEventListener('pointerleave',()=>{$('tip').hidden=true});
 const wkRO=new ResizeObserver(drawWk);wkRO.observe($('wk'));
+$('grids').addEventListener('click',e=>{const c=e.target.closest('td[data-z]');if(!c||role!=='edit')return;sT=c.dataset.t;sPre=c.dataset.d;sZ=c.dataset.z;sQ=1;$('sPrice').value='';show('record-sale')});
 function seg(el,opts,val,on,label=o=>o){el.innerHTML=opts.map(o=>`<button type="button" class="${o===val?'on':''}" data-v="${esc(o)}">${esc(label(o))}</button>`).join('');el.onclick=ev=>{const b=ev.target.closest('button');if(b)on(b.dataset.v)}}
 const typeLabel=o=>o==='Set'?'Sets':'Trousers';
 
@@ -375,13 +381,14 @@ $('fAdd').onsubmit=async e=>{e.preventDefault();const sizes={};for(const z of SI
   $('aErr').textContent='';
   const entry={id:uid(),kind:'in',date:$('aDate').value||today(),type:aT,design:$('aDesign').value,sizes,unitCost:c,note:$('aNote').value.trim()},btn=$('fAdd').querySelector('.primary');
   busyBtn(btn,true,'Saving…');const ok=await act('addIn',{entry},()=>D.entries.push(entry));busyBtn(btn,false);
-  if(ok){toast(`Added ${q} ${entry.design} ${plural(entry.type)}`);aQ={};$('aNote').value='';render()}};
+  if(ok){toast(`Added ${q} ${entry.design} ${plural(entry.type)}`);aQ={};$('aNote').value='';delete $('aDate').dataset.e;render()}};
 
 /* Record sale */
-let sT='Set',sZ='',sQ=1;
+let sT='Set',sZ='',sQ=1,sPre=null;
 function saleForm(){
   const c=calc();seg($('sType'),['Set','Trouser'],sT,v=>{sT=v;sZ='';sQ=1;$('sDesign').value='';saleForm()},typeLabel);
-  const ds=designsOf(sT,c).filter(d=>c.units(sT+'|'+d)>0),cur=$('sDesign').value;
+  for(const id of ['aDate','sDate'])if(!$(id).dataset.e)$(id).value=today();
+  const ds=designsOf(sT,c).filter(d=>c.units(sT+'|'+d)>0),cur=sPre??$('sDesign').value;sPre=null;
   $('sDesign').innerHTML=ds.length?ds.map(d=>`<option value="${esc(d)}"${d===cur?' selected':''}>${esc(d)} (${c.units(sT+'|'+d)} left)</option>`).join(''):'<option value="">Nothing in stock</option>';
   const d=$('sDesign').value;
   if(sZ&&c.left(sT,d,sZ)<1)sZ='';
@@ -401,7 +408,7 @@ $('fSale').onsubmit=async e=>{e.preventDefault();const d=$('sDesign').value,p=+$
   $('sErr').textContent='';
   const entry={id:uid(),kind:'out',date:$('sDate').value||today(),type:sT,design:d,size:sZ,qty:sQ,price:p,platform:$('sWhere').value,note:$('sNote').value.trim()},btn=$('fSale').querySelector('.primary');
   busyBtn(btn,true,'Saving…');const ok=await act('addSale',{entry},()=>D.entries.push(entry));busyBtn(btn,false);
-  if(ok){toast(`Sale recorded: ${d} ${entry.size} for ${money(p)}`);sZ='';sQ=1;$('sPrice').value='';$('sNote').value='';render()}};
+  if(ok){toast(`Sale recorded: ${d} ${entry.size} for ${money(p)}`);try{localStorage.setItem(KEY+'-where',entry.platform)}catch(x){}sZ='';sQ=1;$('sPrice').value='';$('sNote').value='';delete $('sDate').dataset.e;render()}};
 
 /* History */
 let hF='All',arm='';
@@ -444,14 +451,16 @@ function show(v,quiet){if(!VIEWS.includes(v))v='dashboard';if(role!=='edit'&&EDI
   arm='';resetArm=false;render();try{window.scrollTo(0,0)}catch(e){}if(!quiet)refresh(false)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
 function render(){dash();addForm();saleForm();hist();setup()}
-for(const id of ['aDate','sDate'])$(id).value=today();
+for(const id of ['aDate','sDate']){$(id).value=today();$(id).addEventListener('input',()=>{$(id).dataset.e='1'})}
+try{const w=localStorage.getItem(KEY+'-where');if(w&&[...$('sWhere').options].some(o=>o.value===w))$('sWhere').value=w}catch(e){}
 $('aCost').value=T()[aT].cost;
 $('gForm').onsubmit=async e=>{e.preventDefault();if(gMode==='code'){const c=$('gCode').value.trim();if(!c)return;code=c;try{localStorage.setItem(KEY+'-code',c)}catch(x){}}
   gate('loading','Loading your stock…');await refresh(true)};
-$('lockBtn').onclick=()=>{code='';try{localStorage.removeItem(KEY+'-code')}catch(e){}$('gCode').value='';gate('code','Enter your code to continue.')};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false)});
+$('lockBtn').onclick=()=>{code='';try{localStorage.removeItem(KEY+'-code');localStorage.removeItem(KEY+'-cache')}catch(e){}$('gCode').value='';gate('code','Enter your code to continue.')};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false);else flushSettings()});
 let h='';try{h=location.hash.slice(1)}catch(e){}
-if(API){if(code){gate('loading','Loading your stock…');refresh(true)}else gate('code','Enter your code to continue.')}
+let cache=null;try{cache=code&&JSON.parse(localStorage.getItem(KEY+'-cache'))}catch(e){}
+if(API){if(cache&&cache.data){apply(cache,true);$('lockBtn').hidden=false;refresh(false)}else if(code){gate('loading','Loading your stock…');refresh(true)}else gate('code','Enter your code to continue.')}
 show(h,true);
 }
 </script>
