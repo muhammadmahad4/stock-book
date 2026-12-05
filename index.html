@@ -45,15 +45,23 @@ nav button.on{background:var(--bg);color:var(--ink)}
 
 <style>
 .view[hidden]{display:none}
-.hero{background:var(--wine2);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center}
-.big small,.kpi small{display:block;font-size:14px;color:#f3d4da}
-.big b{display:block;font:800 clamp(44px,9vw,76px)/1 Archivo,sans-serif;margin:6px 0;white-space:nowrap}
-.big span{color:#f1c96f;font-weight:600}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media(max-width:440px){.kpis{grid-template-columns:1fr}}
-.kpi{background:rgba(255,255,255,.09);border-radius:14px;padding:14px 16px}
-.kpi b{display:block;font:800 26px/1.1 Archivo,sans-serif;margin:4px 0 2px;white-space:nowrap}
-.kpi em{font-style:normal;font-size:13px;color:#f3d4da}
+.hero{background:var(--wine2);color:#fff}
+.money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:860px){.money{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mc{background:rgba(255,255,255,.09);border-radius:14px;padding:16px}
+.mc small{display:block;font-size:14px;font-weight:600;color:#f3d4da}
+.mc b{display:block;font:800 clamp(26px,4.6vw,40px)/1.1 Archivo,sans-serif;margin:8px 0 6px;white-space:nowrap}
+.mc em{display:block;font-style:normal;font-size:13px;line-height:1.4;color:#f3d4da}
+.mc.pf{background:#f1c96f;color:#2a1207}.mc.pf small,.mc.pf em{color:#5a3a10}
+.prog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px;margin-top:24px}
+@media(max-width:700px){.prog{grid-template-columns:1fr}}
+.pg div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:15px;font-weight:600}
+.pg div span+span{font-weight:500;color:#f3d4da}
+.pg i{display:block;height:12px;border-radius:6px;background:rgba(255,255,255,.18);margin:8px 0 6px;overflow:hidden}
+.pg i b{display:block;height:100%;border-radius:6px;background:#f1c96f}
+.pg p{margin:0;font-size:13px;color:#f3d4da}
+td small{color:var(--mute);font-size:13px}td.pos{color:var(--ok);font-weight:600}
+@media(max-width:520px){#byType th,#byType td{padding:9px 5px}#byType th:nth-child(5),#byType td:nth-child(5){display:none}#best th,#best td{padding:9px 5px}}
 .grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
 table{border-collapse:collapse;width:100%}
 th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -71,14 +79,17 @@ ul.log li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--lin
 .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px;background:var(--gold)}.dot.out{background:var(--ok)}
 .log .d{font-size:13px;color:var(--mute)}
 .log .x{flex:1}
-@media(max-width:760px){.hero{grid-template-columns:1fr}}
 </style>
 <main>
 <section class="view" id="v-dashboard">
   <div class="band hero">
-    <div class="big"><small>Stock value, at what you paid</small><b id="kStock">£0</b><span id="kStockSub"></span></div>
-    <div class="kpis" id="kpis"></div>
+    <div class="money" id="money"></div>
+    <div class="prog" id="prog"></div>
   </div>
+  <div class="band"><div class="grids">
+    <div><h2>Sets vs trousers</h2><div class="scroll"><table id="byType"></table></div></div>
+    <div><h2>Best sellers</h2><div class="scroll"><table id="best"></table></div></div>
+  </div><p class="cap">Invested is what you paid for the items. Profit is the sale price minus what those items cost you.</p></div>
   <div class="band"><h2>What's in stock</h2><div class="grids" id="grids"></div><p class="cap">Counts are items added minus items sold. Red means more sold than added: check History.</p></div>
   <div class="band two">
     <div><h2>Recent activity</h2><ul class="log" id="recent"></ul></div>
@@ -253,26 +264,38 @@ const sorted=()=>D.entries.map((e,i)=>({e,i})).sort((a,b)=>b.e.date.localeCompar
 function line(e){
   if(e.kind==='in'){const q=Object.values(e.sizes).reduce((a,b)=>a+b,0);
     return {t:`Added ${q} ${esc(e.design)} ${plural(e.type)}`,s:`${Object.entries(e.sizes).map(([z,v])=>v+' '+z).join(', ')} · ${money(e.unitCost)} each${e.note?' · '+esc(e.note):''}`,a:money(q*e.unitCost),q}}
-  return {t:`Sold ${e.qty} ${esc(e.design)} ${e.qty>1?plural(e.type):e.type.toLowerCase()} · ${e.size}`,s:`${esc(e.platform)}${e.note?' · '+esc(e.note):''}`,a:money(e.price)};
+  return {t:`Sold ${e.qty} ${esc(e.design)} ${e.qty>1?plural(e.type):e.type.toLowerCase()} · ${e.size}`,s:[e.platform,e.note].filter(Boolean).map(esc).join(' · '),a:money(e.price)};
 }
 
 function dash(){
-  const c=calc();let val=0,u={Set:0,Trouser:0},rev=0,cogs=0,sold=0;
-  for(const k in c.st){const t=k.split('|')[0],q=c.units(k);val+=q*c.avg(k);u[t]=(u[t]||0)+q}
-  for(const e of D.entries)if(e.kind==='out'){rev+=e.price;cogs+=e.qty*c.avg(e.type+'|'+e.design);sold+=e.qty}
-  const all=u.Set+u.Trouser,pr=rev-cogs;
-  $('kStock').textContent=money(val);
-  $('kStockSub').textContent=all?`${all} items · about ${money(val/all)} each`:'No stock yet';
-  $('kpis').innerHTML=[
-    ['Items in stock',all,`${u.Set} sets · ${u.Trouser} trousers`],
-    ['Sales so far',money(rev),`${sold} item${sold===1?'':'s'} sold`],
-    ['Profit so far',money(pr),rev?Math.round(pr/rev*100)+'% of sales':'after cost of items']
-  ].map(([a,b,c2])=>`<div class="kpi"><small>${a}</small><b>${b}</b><em>${c2}</em></div>`).join('');
+  const c=calc(),z=()=>({b:0,inv:0,s:0,rev:0,cogs:0,left:0,val:0}),ty={Set:z(),Trouser:z()},des={};
+  const D_=(t,d)=>des[t+'|'+d]??={t,d,s:0,rev:0,cogs:0,left:0};
+  for(const e of D.entries){const t=ty[e.type]??=z();
+    if(e.kind==='in'){const q=Object.values(e.sizes).reduce((a,b)=>a+b,0);t.b+=q;t.inv+=q*e.unitCost}
+    else{const k=c.avg(e.type+'|'+e.design)*e.qty,x=D_(e.type,e.design);t.s+=e.qty;t.rev+=e.price;t.cogs+=k;x.s+=e.qty;x.rev+=e.price;x.cogs+=k}}
+  for(const k in c.st){const [tn,d]=k.split('|'),q=c.units(k),t=ty[tn]??=z();t.left+=q;t.val+=q*c.avg(k);if(des[k])des[k].left=q}
+  const A=z();for(const t of Object.values(ty))for(const f in A)A[f]+=t[f];
+  const pr=A.rev-A.cogs,pl=n=>n===1?'':'s',pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+  $('money').innerHTML=[
+    ['','Total invested',money(A.inv),A.b?`What you paid for ${A.b} item${pl(A.b)}`:'Add stock to start'],
+    ['','In stock now',money(A.val),`${A.left} item${pl(A.left)} left to sell (${ty.Set.left} sets, ${ty.Trouser.left} trousers), at cost`],
+    ['','Sold',money(A.rev),A.s?`${A.s} item${pl(A.s)} sold. They cost you ${money(A.cogs)}`:'Nothing sold yet'],
+    ['pf','Profit',money(pr),A.s?`About ${money(pr/A.s)} per item, ${Math.round(pr/A.rev*100)}% of sales`:'Sales minus what the sold items cost']
+  ].map(([k,a,b,t])=>`<div class="mc ${k}"><small>${a}</small><b>${b}</b><em>${t}</em></div>`).join('');
+  const back=A.rev>=A.inv&&A.inv?`All your money is back, plus ${money(A.rev-A.inv)}`:`${money(A.inv-A.rev)} more in sales to get it all back`;
+  $('prog').innerHTML=[
+    ['Stock sold',`${A.s} of ${A.b} items (${pct(A.s,A.b)}%)`,pct(A.s,A.b),`${A.left} still to sell`],
+    ['Money made back',`${money(A.rev)} of ${money(A.inv)} (${pct(A.rev,A.inv)}%)`,pct(A.rev,A.inv),back]
+  ].map(([a,b,w,p])=>`<div class="pg"><div><span>${a}</span><span>${b}</span></div><i><b style="width:${w}%"></b></i><p>${p}</p></div>`).join('');
+  const row=(n,t)=>`<td>${n}</td><td>${t.b}</td><td>${t.s}</td><td>${t.left}</td><td>${money(t.inv)}</td><td>${money(t.rev)}</td><td class="${t.rev-t.cogs>0?'pos':''}">${money(t.rev-t.cogs)}</td>`;
+  $('byType').innerHTML=`<thead><tr><th></th><th>Bought</th><th>Sold</th><th>Left</th><th>Invested</th><th>Sales</th><th>Profit</th></tr></thead><tbody><tr>${row('Sets',ty.Set)}</tr><tr>${row('Trousers',ty.Trouser)}</tr></tbody><tfoot><tr>${row('Total',A)}</tr></tfoot>`;
+  const bs=Object.values(des).filter(x=>x.s).sort((a,b)=>b.s-a.s||(b.rev-b.cogs)-(a.rev-a.cogs));
+  $('best').innerHTML=`<thead><tr><th>Design</th><th>Sold</th><th>Sales</th><th>Profit</th><th>Left</th></tr></thead><tbody>${bs.map(x=>`<tr><td>${esc(x.d)} <small>${x.t==='Set'?'set':'trouser'}</small></td><td>${x.s}</td><td>${money(x.rev)}</td><td class="${x.rev-x.cogs>0?'pos':''}">${money(x.rev-x.cogs)}</td><td>${x.left}</td></tr>`).join('')||'<tr><td colspan="5">No sales yet</td></tr>'}</tbody>`;
   $('grids').innerHTML=['Set','Trouser'].map(t=>{
     const ds=designsOf(t,c),col=SIZES.map(z=>0);let tot=0;
     const rows=ds.map(d=>{let r=0;const cells=SIZES.map((z,i)=>{const v=c.left(t,d,z);r+=v;col[i]+=v;return `<td class="${v<0?'neg':v?'':'z'}">${v||'·'}</td>`}).join('');tot+=r;return `<tr><td>${esc(d)}</td>${cells}<td class="t">${r}</td></tr>`}).join('');
     return `<div><h2>${t==='Set'?'Sets':'Trousers'}</h2><div class="scroll"><table><thead><tr><th>Design</th>${SIZES.map(z=>`<th>${z}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Nothing yet</td></tr>'}</tbody><tfoot><tr><td>All</td>${col.map(v=>`<td>${v}</td>`).join('')}<td>${tot}</td></tr></tfoot></table></div></div>`}).join('');
-  $('recent').innerHTML=sorted().slice(0,6).map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span></li>`}).join('')||'<li>Nothing recorded yet.</li>';
+  $('recent').innerHTML=sorted().slice(0,6).map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)}${l.s?' · '+l.s:''}</div></div><span class="amt">${l.a}</span></li>`}).join('')||'<li>Nothing recorded yet.</li>';
 }
 
 function seg(el,opts,val,on,label=o=>o){el.innerHTML=opts.map(o=>`<button type="button" class="${o===val?'on':''}" data-v="${esc(o)}">${esc(label(o))}</button>`).join('');el.onclick=ev=>{const b=ev.target.closest('button');if(b)on(b.dataset.v)}}
@@ -337,7 +360,7 @@ let hF='All',arm='';
 function hist(){
   seg($('hFilter'),['All','Stock added','Sales'],hF,v=>{hF=v;hist()});
   const es=sorted().filter(e=>hF==='All'||(hF==='Sales')===(e.kind==='out'));
-  $('hList').innerHTML=es.map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)} · ${l.s}</div></div><span class="amt">${l.a}</span>${role==='edit'?`<button class="del ${arm===e.id?'arm':''}" data-id="${esc(e.id)}">${arm===e.id?'Delete?':'Remove'}</button>`:''}</li>`}).join('')||'<li>Nothing here yet.</li>';
+  $('hList').innerHTML=es.map(e=>{const l=line(e);return `<li><span class="dot ${e.kind}"></span><div class="x">${l.t}<div class="d">${nice(e.date)}${l.s?' · '+l.s:''}</div></div><span class="amt">${l.a}</span>${role==='edit'?`<button class="del ${arm===e.id?'arm':''}" data-id="${esc(e.id)}">${arm===e.id?'Delete?':'Remove'}</button>`:''}</li>`}).join('')||'<li>Nothing here yet.</li>';
 }
 $('hList').onclick=async e=>{const b=e.target.closest('.del');if(!b||b.disabled)return;const id=b.dataset.id;
   if(arm===id){arm='';busyBtn(b,true,'Removing…');if(await act('delete',{id},()=>{D.entries=D.entries.filter(x=>x.id!==id)}))toast('Removed');else hist()}else{arm=id;hist()}};
